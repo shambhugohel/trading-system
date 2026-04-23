@@ -1,17 +1,23 @@
 package com.fixengine.e2e;
 
 import com.fixengine.dedup.DeduplicationService;
-import com.fixengine.error.ErrorHandler;
+import com.fixengine.dedup.DuplicateResult;
+import com.fixengine.error.BusinessErrorHandler;
+import com.fixengine.error.ProtocolErrorHandler;
+import com.fixengine.error.SystemErrorHandler;
 import com.fixengine.event.DomainEvent;
 import com.fixengine.event.OrderReceived;
 import com.fixengine.mapper.Mapper;
+import com.fixengine.model.ExecutionReport;
 import com.fixengine.model.Order;
 import com.fixengine.model.RawMessage;
+import com.fixengine.outbound.ExecutionReportBuilder;
+import com.fixengine.outbound.OutboundPort;
 import com.fixengine.parser.Parser;
 import com.fixengine.pipeline.EventPublisher;
 import com.fixengine.pipeline.FixMessageHandler;
+import com.fixengine.pipeline.ProcessingContext;
 import com.fixengine.repository.OrderRepository;
-import com.fixengine.session.Session;
 import com.fixengine.validation.BusinessValidation;
 import com.fixengine.validation.ProtocolValidation;
 import com.fixengine.validation.ProtocolValidationException;
@@ -34,24 +40,33 @@ public class FixStepDefinitions {
     private Parser parser;
     private ProtocolValidation protocolValidation;
     private BusinessValidation businessValidation;
+    private DeduplicationService dedup;
     private Mapper mapper;
     private EventPublisher eventPublisher;
-    private ErrorHandler errorHandler;
-    private Session session;
+    private ProtocolErrorHandler protocolErrorHandler;
+    private OutboundPort outboundPort;
+    private ExecutionReportBuilder executionReportBuilder;
 
     @Given("the FIX engine is initialized")
     public void theFixEngineIsInitialized() {
         parser = mock(Parser.class);
         protocolValidation = mock(ProtocolValidation.class);
         businessValidation = mock(BusinessValidation.class);
-        DeduplicationService dedup = mock(DeduplicationService.class);
+        dedup = mock(DeduplicationService.class);
         mapper = mock(Mapper.class);
         OrderRepository repository = mock(OrderRepository.class);
         eventPublisher = mock(EventPublisher.class);
-        errorHandler = mock(ErrorHandler.class);
-        session = mock(Session.class);
+        protocolErrorHandler = mock(ProtocolErrorHandler.class);
+        BusinessErrorHandler businessErrorHandler = mock(BusinessErrorHandler.class);
+        SystemErrorHandler systemErrorHandler = mock(SystemErrorHandler.class);
+        outboundPort = mock(OutboundPort.class);
+        executionReportBuilder = mock(ExecutionReportBuilder.class);
 
-        handler = new FixMessageHandler(parser, protocolValidation, businessValidation, dedup, mapper, repository, eventPublisher, errorHandler, session, null, null, null);
+        handler = new FixMessageHandler(
+            parser, protocolValidation, businessValidation, dedup, mapper, repository, eventPublisher, 
+            protocolErrorHandler, businessErrorHandler, systemErrorHandler, outboundPort, executionReportBuilder, 
+            null, null, null
+        );
     }
 
     private String extractTag(String rawFix, String tag) {
@@ -71,9 +86,11 @@ public class FixStepDefinitions {
         String qtyStr = extractTag(rawFix, "38");
         String seqStr = extractTag(rawFix, "34");
         int seqNum = seqStr != null ? Integer.parseInt(seqStr) : 0;
+        String sessionId = "FIX.4.4:CLIENT->SERVER";
 
-        RawMessage rawMessage = new RawMessage(rawFix, clOrdId, msgType, seqNum);
+        RawMessage rawMessage = new RawMessage(rawFix, clOrdId, msgType, seqNum, sessionId);
         when(parser.parse(rawFix)).thenReturn(rawMessage);
+        when(dedup.check(rawMessage)).thenReturn(new DuplicateResult(false, null));
 
         if ("D".equals(msgType)) {
             if (symbol == null || qtyStr == null) {
@@ -83,21 +100,25 @@ public class FixStepDefinitions {
                 doNothing().when(protocolValidation).validate(rawMessage);
                 doNothing().when(businessValidation).validate(rawMessage);
                 int qty = Integer.parseInt(qtyStr);
-                Order order = new Order(clOrdId, symbol, 0.0, qty, '1');
-                OrderReceived event = new OrderReceived();
-                event.setOrder(order);
+                Order order = new Order(clOrdId, symbol, 0.0, qty, '1', sessionId);
+                OrderReceived event = new OrderReceived(order);
                 event.setEventId("123");
                 when(mapper.map(rawMessage)).thenReturn(event);
+                
+                ExecutionReport ack = new ExecutionReport();
+                when(executionReportBuilder.buildAck(order)).thenReturn(ack);
             }
         } else {
             // Non-order messages
             doNothing().when(protocolValidation).validate(rawMessage);
-            doNothing().when(businessValidation).validate(rawMessage);
+            if ("G".equals(msgType) || "F".equals(msgType)) {
+                doNothing().when(businessValidation).validate(rawMessage);
+            }
             DomainEvent genericEvent = mock(DomainEvent.class);
             when(mapper.map(rawMessage)).thenReturn(genericEvent);
         }
 
-        handler.handle(rawFix);
+        handler.handle(new ProcessingContext(rawFix));
     }
 
     @Then("the engine should publish an OrderReceived event")
@@ -120,7 +141,7 @@ public class FixStepDefinitions {
 
     @Then("the engine should handle a ValidationException")
     public void theEngineShouldHandleAValidationException() {
-        verify(errorHandler, times(1)).handleProtocolError(any(ProtocolValidationException.class));
+        verify(protocolErrorHandler, times(1)).handleProtocolError(any(ProtocolValidationException.class));
     }
 
     @And("no events should be published")
@@ -130,7 +151,7 @@ public class FixStepDefinitions {
 
     @Then("the engine should process it successfully")
     public void theEngineShouldProcessItSuccessfully() {
-        verifyNoInteractions(errorHandler);
+        verifyNoInteractions(protocolErrorHandler);
         verify(eventPublisher, times(1)).publish(any(DomainEvent.class));
     }
 }

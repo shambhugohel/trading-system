@@ -13,7 +13,7 @@ class ParserTest {
         // Arrange
         Parser parser = mock(Parser.class);
         String rawFix = "8=FIX.4.4|9=...|35=D|11=123|55=AAPL|54=1|38=100|";
-        RawMessage expectedMessage = new RawMessage(rawFix, "123", "D", 1);
+        RawMessage expectedMessage = new RawMessage(rawFix, "123", "D", 1, "SESSION1");
         when(parser.parse(rawFix)).thenReturn(expectedMessage);
 
         // Act

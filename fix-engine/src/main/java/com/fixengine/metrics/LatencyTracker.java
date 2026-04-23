@@ -1,20 +1,25 @@
 package com.fixengine.metrics;
 
 import org.HdrHistogram.Histogram;
-
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 public class LatencyTracker {
     
-    // Records values from 1 nanosecond up to 1 hour, with 3 significant digits
-    private final Histogram histogram = new Histogram(TimeUnit.HOURS.toNanos(1), 3);
+    private final ConcurrentHashMap<String, Histogram> histograms = new ConcurrentHashMap<>();
 
-    public void recordLatency(long latencyNanos) {
-        histogram.recordValue(latencyNanos);
+    private Histogram getHistogram(String msgType) {
+        String key = msgType != null ? msgType : "UNKNOWN";
+        return histograms.computeIfAbsent(key, k -> new Histogram(TimeUnit.HOURS.toNanos(1), 3));
     }
 
-    public void printReport(String name) {
-        System.out.println("=== " + name + " Latency Report ===");
+    public void recordLatency(long latencyNanos, String msgType) {
+        getHistogram(msgType).recordValue(latencyNanos);
+    }
+
+    public void printReport(String name, String msgType) {
+        Histogram histogram = getHistogram(msgType);
+        System.out.println("=== " + name + " [" + msgType + "] Latency Report ===");
         System.out.println("Count: " + histogram.getTotalCount());
         System.out.println("Mean:  " + histogram.getMean() + " ns");
         System.out.println("p50:   " + histogram.getValueAtPercentile(50.0) + " ns");

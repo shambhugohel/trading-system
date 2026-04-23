@@ -10,7 +10,8 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 public class Reject {
+    private String reason;
     private String refMsgType;
-    private int refSeqNum;
-    private String text;
+    private int refTagId;
+    private String sessionId;
 }

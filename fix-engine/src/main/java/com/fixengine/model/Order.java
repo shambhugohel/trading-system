@@ -15,4 +15,5 @@ public class Order {
     private double price;
     private int quantity;
     private char side;
+    private String sessionId;
 }

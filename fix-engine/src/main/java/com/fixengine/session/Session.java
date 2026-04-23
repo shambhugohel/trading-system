@@ -1,9 +1,7 @@
 package com.fixengine.session;
 
-import com.fixengine.model.ExecutionReport;
-import com.fixengine.model.Reject;
+import com.fixengine.outbound.OutboundPort;
 
-public interface Session {
-    void send(ExecutionReport report);
-    void send(Reject reject);
+public interface Session extends OutboundPort {
+    // Additional session lifecycle methods (logon, logout) can go here
 }

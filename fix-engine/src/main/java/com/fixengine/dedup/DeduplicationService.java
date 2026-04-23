@@ -2,7 +2,6 @@ package com.fixengine.dedup;
 
 import com.fixengine.model.ExecutionReport;
 import com.fixengine.model.RawMessage;
-import com.fixengine.session.Session;
 
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -10,27 +9,18 @@ public class DeduplicationService {
     private final ConcurrentHashMap<String, DedupEntry> seenOrders = new ConcurrentHashMap<>();
 
     /**
-     * Checks if this order is a duplicate. If it is, and we have a previous response,
-     * it resends the response to the provided session.
-     * 
-     * @return true if duplicate, false if new
+     * Pure function to check duplication without side effects.
      */
-    public boolean handleDuplicate(RawMessage raw, Session session) {
-        if (raw.getClOrdId() == null) return false;
+    public DuplicateResult check(RawMessage raw) {
+        if (raw.getClOrdId() == null) return new DuplicateResult(false, null);
         
         DedupEntry entry = seenOrders.get(raw.getClOrdId());
         if (entry != null) {
-            // Replay response if we have it
-            if (entry.getResponse() != null && session != null) {
-                // In FIX, PossDupFlag=Y should be set here ideally, but for now we resend
-                session.send(entry.getResponse());
-            }
-            return true;
+            return new DuplicateResult(true, entry.getResponse());
         }
         
-        // Optimistically put an empty entry. In a real system, you update this entry with the ExecReport later.
         seenOrders.putIfAbsent(raw.getClOrdId(), new DedupEntry());
-        return false;
+        return new DuplicateResult(false, null);
     }
     
     public void saveResponse(String clOrdId, ExecutionReport report) {

@@ -1,7 +1,7 @@
 package com.fixengine.repository;
 
-import com.fixengine.event.DomainEvent;
+import com.fixengine.model.Order;
 
 public interface OrderRepository {
-    void save(DomainEvent event);
+    void save(Order order);
 }

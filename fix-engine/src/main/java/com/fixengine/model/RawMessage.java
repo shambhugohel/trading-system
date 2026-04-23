@@ -14,4 +14,5 @@ public class RawMessage {
     private String clOrdId;
     private String msgType;
     private int seqNum;
+    private String sessionId;
 }

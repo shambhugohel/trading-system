@@ -14,8 +14,8 @@ class MapperTest {
     void shouldMapRawMessageToDomainEvent() {
         // Arrange
         Mapper mapper = mock(Mapper.class);
-        RawMessage raw = new RawMessage("8=FIX.4.4|9=...|35=D|11=123|55=AAPL|54=1|38=100|", "123", "D", 1);
-        Order order = new Order("123", "AAPL", 0.0, 100, '1');
+        RawMessage raw = new RawMessage("8=FIX.4.4|9=...|35=D|11=123|55=AAPL|54=1|38=100|", "123", "D", 1, "SESSION1");
+        Order order = new Order("123", "AAPL", 0.0, 100, '1', "SESSION1");
         DomainEvent expectedEvent = new OrderReceived(order);
         
         when(mapper.map(raw)).thenReturn(expectedEvent);

@@ -16,4 +16,5 @@ public class ExecutionReport {
     private char execType;
     private int leavesQty;
     private int cumQty;
+    private String sessionId;
 }
