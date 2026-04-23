@@ -1,0 +1,9 @@
+rootProject.name = 'trading-system'
+
+include 'build-logic'
+include 'common'
+include 'oms'
+include 'risk-engine'
+include 'market-data'
+include 'infra'
+include 'fix-engine'
